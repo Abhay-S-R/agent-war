@@ -1,87 +1,131 @@
-"""
-YOUR AGENT. Keep this file name and the run(sim) signature: the organisers'
-scorer imports agent.py and calls run(sim) on maps you have never seen.
+"""Scorer entry point for the Operation Dead Drop agent."""
 
-Split your code into more files if you like (kb.py, rules.py, intel.py ...).
-Put them in the same folder as this file and import them normally.
+from knowledge import KnowledgeBase, KnowledgeContradiction
+from inference import Atom, InconsistentKnowledgeBase, InferenceEngine, ProofNode, mission_horn_engine
+from planner import plan_next_action
+from sim import SIZE
+from state import RunState
+from trace import write_trace
 
-from sim import MP, SIZE, manhattan, neighbours   # small helpers you may use
-
-
-def run(sim):
-    percept = sim.reset()
-
-    # Pre-mission intel (see sim.py for the file names):
-    #   intel_live.csv, sigint_pings.csv, listening_posts.csv
-    #   sim.map_path("intel_live.csv") gives you the path.
-    # Training data for your models:
-    #   sim.data_path("intel_history.csv"), sim.data_path("ping_calibration.csv")
-
-    while not percept["mission_over"]:
-        action = decide(percept)
-        percept = sim.step(action)
+TRACE_PATH = "trace.log"
 
 
-def decide(percept):
-    Look at the percept, update your knowledge base, return one action:
-         ("MOVE", "N" | "E" | "S" | "W")
-         ("EXTRACT",)
-    
-    raise NotImplementedError("Write your agent here") 
-from sim import MP, SIZE, manhattan, neighbours
-
-
-def run(sim):
-    percept = sim.reset()
-
-    # First experiment: move one cell north
-    action = ("MOVE", "N")
-
-    percept = sim.step(action)
-
-    print("Agent's first decision:", action)
-    print("New percept:", percept)
-
-
-def decide(percept):
-    return ("MOVE", "N") """
-from sim import MP, SIZE, manhattan, neighbours
-
-
-def run(sim):
-    percept = sim.reset()
-
-    # Agent's internal memory
-    memory = {
-        "visited": set(),
-        "observations": {}
+def _proof_record(proof: ProofNode | None):
+    if proof is None:
+        return None
+    return {
+        "goal": {"predicate": proof.goal.predicate, "arguments": proof.goal.arguments},
+        "rule": proof.rule,
+        "premises": [_proof_record(premise) for premise in proof.premises],
     }
 
+
+def run(sim) -> None:
+    state = RunState()
+    knowledge = KnowledgeBase()
+    entries = []
+    percept = sim.reset()
+    turn = 0
+
     while not percept["mission_over"]:
-
-        # Remember current position
-        pos = percept["pos"]
-        memory["visited"].add(pos)
-
-        # Remember what the agent observed here
-        memory["observations"][pos] = {
-            "tremor": percept["tremor"],
-            "signal": percept["signal"]
-        }
-
-        print("\nCurrent position:", pos)
-        print("Visited cells:", memory["visited"])
-        print("Observation:", memory["observations"][pos])
-
-        # Temporary decision: move north once
-        if percept["actions_left"] == 100:
-            action = ("MOVE", "N")
-        else:
+        turn += 1
+        state.update(percept)
+        if state.contradictions:
+            entries.append({
+                "turn": turn,
+                "error": "contradictory repeated percept",
+                "details": state.contradictions[-1],
+                "percept": percept,
+            })
             break
 
-        percept = sim.step(action)
+        try:
+            knowledge.tell_percept(
+                state.pos,
+                percept["tremor"],
+                percept["signal"],
+                has_file=state.has_file,
+            )
+            inference = InferenceEngine(knowledge)
+            safe_proofs = {
+                (row, col): inference.is_proven_safe((row, col))
+                for row in range(1, SIZE + 1)
+                for col in range(1, SIZE + 1)
+            }
+            safe_cells = {
+                cell for cell, proof in safe_proofs.items()
+                if proof.status == "true"
+            }
+            file_candidates = inference.possible_file_cells()
+        except (KnowledgeContradiction, InconsistentKnowledgeBase) as error:
+            entries.append({
+                "turn": turn,
+                "error": "inconsistent percepts or knowledge base",
+                "details": str(error),
+                "percept": percept,
+            })
+            break
 
+        plan = plan_next_action(
+            state.pos,
+            safe_cells,
+            state.visited,
+            file_candidates,
+            state.actions_left,
+            has_file=state.has_file,
+        )
+        proof_cell = plan.path[1] if plan.status == "MOVE" and len(plan.path) > 1 else None
+        proof = safe_proofs.get(proof_cell)
+        horn = mission_horn_engine(
+            knowledge,
+            state.observations,
+            proven_safe_cells=safe_cells,
+            proven_mine_cells=knowledge.mine_cells,
+        )
+        derived_facts = horn.forward_chain()
+        safe_query_cell = proof_cell or plan.target or state.pos
+        safe_query = horn.backward_chain(Atom("Safe", (safe_query_cell,)))
+        retrievable_query = horn.backward_chain(Atom("Retrievable"))
+        entries.append({
+            "turn": turn,
+            "percept": percept,
+            "known_safe_count": len(safe_cells),
+            "possible_file_cells": sorted(file_candidates),
+            "decision": {
+                "status": plan.status,
+                "target": plan.target,
+                "path": plan.path,
+                "reason": plan.reason,
+                "proof_cell": proof_cell,
+                "proof": proof.explanation if proof else (),
+                "action": plan.action,
+            },
+            "level2": {
+                "derived_safe_count": sum(atom.predicate == "Safe" for atom in derived_facts),
+                "derived_mine_count": sum(atom.predicate == "Mine" for atom in derived_facts),
+                "eliminated_file_count": sum(atom.predicate == "EliminatedFile" for atom in derived_facts),
+                "safe_query": _proof_record(safe_query),
+                "retrievable_query": _proof_record(retrievable_query),
+            },
+        })
+        if plan.action is None:
+            break
 
-def decide(percept):
-    return ("MOVE", "N")
-    
+        percept = sim.step(plan.action)
+        entries.append({
+            "turn": turn,
+            "action": plan.action,
+            "result": percept["last_result"],
+            "pos": percept["pos"],
+            "has_file": percept["has_file"],
+            "actions_left": percept["actions_left"],
+        })
+        if percept["last_result"] in {"BLOCKED", "BAD_ACTION"}:
+            entries.append({
+                "turn": turn,
+                "error": f"stopping after refused action: {percept['last_result']}",
+                "pos": percept["pos"],
+            })
+            break
+
+    write_trace(entries, TRACE_PATH)

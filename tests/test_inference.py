@@ -33,6 +33,24 @@ class InferenceTests(unittest.TestCase):
 
         self.assertEqual(result.status, "unknown")
 
+    def test_reuses_model_checks_for_the_same_knowledge_snapshot(self):
+        engine = InferenceEngine(KnowledgeBase())
+        original_search = engine._search
+        calls = 0
+
+        def count_searches(assignment):
+            nonlocal calls
+            calls += 1
+            return original_search(assignment)
+
+        engine._search = count_searches
+        first = engine.is_proven_safe((5, 5))
+        calls_after_first_query = calls
+        second = engine.is_proven_safe((5, 5))
+
+        self.assertEqual(first, second)
+        self.assertEqual(calls, calls_after_first_query)
+
     def test_global_minimum_mine_count_can_prove_remaining_cells_mined(self):
         kb = KnowledgeBase()
         remaining = {(8, 6), (8, 7), (8, 8)}

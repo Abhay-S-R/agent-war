@@ -129,35 +129,35 @@ The supplied `sim.py`, `run_practice.py`, `maps/`, and `data/` remain in place. 
 
 **Files:** Create `planner.py`; create `tests/test_planner.py`.
 
-- [ ] Implement BFS over in-grid cells, allowing traversal only through cells proved safe.
-- [ ] Provide `shortest_safe_path(start, goal, safe_cells)` and return an empty result when no route is known.
-- [ ] Select a reachable, unvisited safe destination; among comparable destinations, prefer expected information gain about file candidates.
-- [ ] Add tests for shortest routes, disconnected safe regions, and cells at grid edges.
+- [x] Implement BFS over in-grid cells, allowing traversal only through cells proved safe.
+- [x] Provide `shortest_safe_path(start, goal, safe_cells)` and return an empty result when no route is known.
+- [x] Select a reachable, unvisited safe destination; among comparable destinations, prefer expected information gain about file candidates.
+- [x] Add tests for shortest routes, disconnected safe regions, and cells at grid edges.
 
 ### Task 2.2 — File pickup and extraction policy
 
 **Files:** Modify `planner.py` and `agent.py`; add focused tests.
 
-- [ ] When the current cell has the file, trust `has_file`/`FOUND_FILE` from the simulator and switch to return mode.
-- [ ] In return mode, route to MP using proved-safe cells and issue `("EXTRACT",)` only when at MP and carrying the file.
-- [ ] Before exploration, estimate the actions required to return and reserve that budget; do not start a detour that leaves no known return plan.
-- [ ] If no safe destination is reachable, return a structured `NO_PROVEN_MOVE` decision for the later risk policy instead of selecting an unknown cell silently.
-- [ ] Add an integration test using a controlled fake simulator to check pickup, return, extraction, and termination.
+- [x] When the current cell has the file, trust `has_file`/`FOUND_FILE` from the simulator and switch to return mode.
+- [x] In return mode, route to MP using proved-safe cells and issue `("EXTRACT",)` only when at MP and carrying the file.
+- [x] Before exploration, estimate the actions required to return and reserve that budget; do not start a detour that leaves no known return plan.
+- [x] If no safe destination is reachable, return a structured `NO_PROVEN_MOVE` decision for the later risk policy instead of selecting an unknown cell silently.
+- [x] Add an integration test using the real simulator with a controlled temporary map fixture to check pickup, return, extraction, and termination.
 
 ### Task 2.3 — End-to-end Level 1 loop
 
 **Files:** Complete `agent.py`; create/update `trace.py` with basic output.
 
-- [ ] Implement `run(sim)` as reset → update state → tell knowledge base → infer → plan → act until `mission_over`.
-- [ ] Guard the loop against repeated `BAD_ACTION`/`BLOCKED` results and action-budget exhaustion.
-- [ ] Run the practice runner on Map A and Map B; review summary, route, action count, and trace.
-- [ ] Fix correctness issues before adding probabilistic choices.
+- [x] Implement `run(sim)` as reset → update state → tell knowledge base → infer → plan → act until mission over or no proven-safe move remains.
+- [x] Guard the loop against repeated `BAD_ACTION`/`BLOCKED` results and action-budget exhaustion.
+- [x] Run the practice runner on Map A and Map B; review summary, route, action count, and trace.
+- [x] Fix correctness issues before adding probabilistic choices, including caching repeated model-check queries within an inference snapshot.
 
 ### Phase 2 exit checks
 
-- The agent uses only proven-safe cells during the Level 1 zero-risk phase.
-- It can recognize pickup, return to MP, and issue extraction.
-- The control loop terminates cleanly on extraction, destruction, or budget exhaustion.
+- [x] The agent uses only proven-safe cells during the Level 1 zero-risk phase.
+- [x] It can recognize pickup, return to MP, and issue extraction.
+- [x] The control loop terminates cleanly on extraction, destruction, budget exhaustion, or no proven-safe move.
 
 ## Phase 3 — Level 2 First-Order Rules and Proof Queries
 
@@ -167,17 +167,17 @@ The supplied `sim.py`, `run_practice.py`, `maps/`, and `data/` remain in place. 
 
 ### Tasks
 
-- [ ] Extend `inference.py` with first-order Horn clauses for adjacency, visited percepts, safety, mine constraints, and file elimination.
-- [ ] Implement term variables, substitutions, and unification without an external logic library.
-- [ ] Implement forward chaining to derive safe cells, mines, and eliminated file cells after new percepts.
-- [ ] Implement backward queries `safe(cell)` and `retrievable()` that return both the result and supporting proof steps.
-- [ ] Add tests for variable substitution, failed unification, chaining order, and proof construction.
-- [ ] Produce one non-trivial resolution proof from multiple signal readings for the required demonstration.
-- [ ] Keep the planner-facing inference API from Phase 1 stable; add Level 2 behind that interface.
+- [x] Extend `inference.py` with first-order Horn clauses for adjacency, visited percepts, safety, mine constraints, and file elimination.
+- [x] Implement term variables, substitutions, and unification without an external logic library.
+- [x] Implement forward chaining to derive safe cells, mines, and eliminated file cells after new percepts.
+- [x] Implement backward queries `safe(cell)` and `retrievable()` that return both the result and supporting proof steps.
+- [x] Add tests for variable substitution, failed unification, chaining order, and proof construction.
+- [x] Produce one non-trivial resolution proof from multiple signal readings for the required demonstration (`file_location_resolution`).
+- [x] Keep the planner-facing inference API from Phase 1 stable; add Level 2 behind that interface.
 
 ### Phase 3 exit checks
 
-- Demonstrate forward and backward chaining on Map B.
+- [x] Demonstrate forward and backward chaining on Map B in the generated `trace.log`.
 - Every action into a cell that was previously unproven has a proof record or is explicitly labeled a risk action after Phase 5.
 
 ## Phase 4 — Intel Models and Report
