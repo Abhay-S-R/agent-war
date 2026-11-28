@@ -190,27 +190,27 @@ The supplied `sim.py`, `run_practice.py`, `maps/`, and `data/` remain in place. 
 
 **Files:** Create `intel.py`, `train_models.py`, `tests/test_intel.py`.
 
-- [ ] Load CSV data using paths from `sim`; validate expected columns and handle missing/unusable rows.
-- [ ] Train a simple scikit-learn classifier on `intel_history.csv` to estimate report accuracy; choose features from claim, source, age, corroborations, base, and signal where present.
-- [ ] Evaluate with a confusion matrix, ROC, and AUC; document data split and threshold selection in `ml_report.md`.
-- [ ] Justify the threshold against the briefing's costs: mine detonation `−50`, file not retrieved `−30`, and each detour action `−1`.
-- [ ] Ensure model output is confidence/probability only and is never inserted as a proved fact.
-- [ ] Check startup and per-decision runtime; persist a model only if it is beneficial and loads within the map time limit.
+- [x] Load CSV data using paths from `sim`; validate expected columns and handle missing/unusable rows.
+- [x] Train a simple scikit-learn classifier on `intel_history.csv` to estimate report accuracy; choose features from claim, source, age, corroborations, base, and signal where present.
+- [x] Evaluate with a confusion matrix, ROC, and AUC; document data split and threshold selection in `ml_report.md`.
+- [x] Justify the threshold against the briefing's costs: mine detonation `−50`, file not retrieved `−30`, and each detour action `−1`.
+- [x] Ensure model output is confidence/probability only and is never inserted as a proved fact.
+- [x] Check startup and per-decision runtime; persist a model only if it is beneficial and loads within the map time limit.
 
 ### Task 4.2 — Calibration or clustering
 
 **Files:** Extend `intel.py` and `train_models.py`; update `ml_report.md`.
 
-- [ ] Prefer the calibration regression from `ping_calibration.csv` using distance, foliage, and signal strength; apply it to `listening_posts.csv` and expose a confidence-weighted location clue.
+- [x] Prefer the calibration regression from `ping_calibration.csv` using distance, foliage, and signal strength; apply it to `listening_posts.csv` and expose a confidence-weighted location clue.
 - [ ] Alternatively, cluster `sigint_pings.csv` and expose the cluster result as supporting evidence.
 - [ ] Add the second analysis only if the required mission behavior, classifier, trace, and report are complete.
-- [ ] Treat both outputs as ranking evidence; do not let either mark a cell safe or mined.
-- [ ] Add tests for data parsing, missing fields, and probability output bounds.
+- [x] Treat both outputs as ranking evidence; do not let either mark a cell safe or mined.
+- [x] Add tests for data parsing, missing fields, and probability output bounds.
 
 ### Phase 4 exit checks
 
-- `ml_report.md` is concise and includes the confusion matrix, ROC/AUC, chosen threshold and its cost rationale, plus at least one clustering or regression result.
-- Data loading is map-independent and uses the simulator path helpers.
+- [x] `ml_report.md` is concise and includes the confusion matrix, ROC/AUC, chosen threshold and its cost rationale, plus at least one clustering or regression result.
+- [x] Data loading is map-independent and uses the simulator path helpers.
 
 ## Phase 5 — Risk-Aware Fallback and Integration
 

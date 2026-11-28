@@ -20,6 +20,13 @@ python run_practice.py map_B --trace
 ```
 Python 3 with numpy, pandas, scikit-learn and matplotlib.
 
+## Train and evaluate intel models
+```
+python -m pip install -r requirements.txt
+python train_models.py --listening-posts maps/map_A/listening_posts.csv --listening-posts maps/map_B/listening_posts.csv
+```
+Training uses only the shared labeled history and ping calibration data. The optional practice listening-post files exercise the location-ranking output after fitting; they do not train or tune either model. The generated probabilities and location scores are ranking evidence, never safe/mine proofs.
+
 ## The world in 6 lines
 1. 8 x 8 grid, cells are (row, col), row 1 is south. MP is (1,1). The agent starts there.
 2. 3-5 mines and 1 file are hidden. MP and its two neighbours are always clear.
