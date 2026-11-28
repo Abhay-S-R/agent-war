@@ -10,6 +10,8 @@
 
 **Spec:** `architecture.md`; mission details in `rule.md`; simulator contract in `sim.py` and starter constraints in `README.md`.
 
+**Execution mode:** One coder implements all tracks sequentially. The briefing's parallel-pair schedule is not assumed; complete the mission logic first, then add the highest-value ML work.
+
 ## Global Constraints
 
 - Preserve the required `agent.py` entry point and `run(sim)` signature.
@@ -20,7 +22,7 @@
 - Treat percept-derived facts as authoritative over conflicting intel.
 - The README sets a 30-second limit per map and says the logic/inference must be team-written. scikit-learn is permitted for ML; no LLM/AI service may be called from the agent.
 - Keep probabilistic evidence separate from proved facts, and label a risk-based action as uncertain in the trace.
-- The available PDF omits printed page 5 of 7. Do not add requirements for the unspecified third level without that page.
+- The briefing footer numbering skips from 4/7 to 6/7; per project direction, treat this as a pagination mistake and implement the stated Level 1 and Level 2 requirements.
 
 ## Review Focus
 
@@ -58,68 +60,70 @@ The supplied `sim.py`, `run_practice.py`, `maps/`, and `data/` remain in place. 
 
 **Suggested time:** 15 minutes before implementation or 9:30–9:45 in the event schedule.
 
-**Owner:** Whole team.
+**Owner:** Solo developer.
 
 ### Tasks
 
-- [ ] Read `sim.py`, `README.md`, `rule.md`, and this plan; agree that `sim.py` is read-only.
-- [ ] Confirm the scorer-facing interface: `run(sim)`, `sim.reset()`, `sim.step(action)`, and the percept fields.
-- [ ] Assign a logic pair and an ML pair; nominate one person to own integration and the submission bundle.
-- [ ] Create only the planned files needed for the first logic phase; keep `agent.py` importable throughout.
+- [x] Read `sim.py`, `README.md`, `rule.md`, and this plan; confirm that `sim.py` is read-only.
+- [x] Confirm the scorer-facing interface: `run(sim)`, `sim.reset()`, `sim.step(action)`, and the percept fields.
+- [x] Confirm one developer owns logic, ML, integration, and packaging; execute the tracks sequentially.
+- [x] Keep the supplied flat module layout and create implementation files as their phases begin.
 
 ### Exit checks
 
-- Team can state valid actions, terminal conditions, action budget, and data path methods.
+- Developer can state valid actions, terminal conditions, action budget, and data path methods.
 - `python run_practice.py map_A` imports `agent.py` without an import error once Phase 1 is complete.
 
 ## Phase 1 — State, Knowledge Base, and Level 1 Logic
 
 **Suggested time:** 75 minutes, 9:45–11:00.
 
-**Owner:** Logic pair; ML pair can begin Phase 4 in parallel after dataset inspection.
+**Owner:** Solo developer. Finish this core logic phase before moving to the ML workstream.
 
 ### Task 1.1 — Episode state
 
-**Files:** Create `state.py`; modify `agent.py`.
+**Files:** Create `state.py`.
 
-- [ ] Define a `RunState` data structure containing `pos`, `visited`, `observations`, `actions_left`, `has_file`, and `mission_over`.
-- [ ] Implement `update(percept)` to record the current cell's `tremor` and `signal`, result, file status, and remaining budget.
-- [ ] Keep repeated observations for the same cell consistent; surface contradictions for the trace rather than silently overwriting a proved fact.
-- [ ] Add standard-library unit tests for initial state, revisits, file pickup, and terminal percepts.
+**Ruling:** Defer `agent.py` integration to Phase 2, when the planner and complete run loop exist. A partial scorer loop before then would not complete a mission.
+
+- [x] Define a `RunState` data structure containing `pos`, `visited`, `observations`, `actions_left`, `has_file`, and `mission_over`.
+- [x] Implement `update(percept)` to record the current cell's `tremor` and `signal`, result, file status, and remaining budget.
+- [x] Keep repeated observations for the same cell consistent; surface contradictions for the trace rather than silently overwriting a proved fact.
+- [x] Add standard-library unit tests for initial state, revisits, file pickup, and terminal percepts.
 
 ### Task 1.2 — Symbolic knowledge model
 
 **Files:** Create `knowledge.py`; create `tests/test_knowledge.py`.
 
-- [ ] Define cell helpers using `(row, col)` tuples and the simulator's 1-based coordinates.
-- [ ] Track each cell as safe, mine, or unknown, and maintain the set of possible file cells.
-- [ ] Encode the fixed clear cells `(1,1)`, `(1,2)`, `(2,1)`, the 3–5 mine bound, exactly one file, and the no-mine/file-overlap rule.
-- [ ] Implement `tell_percept(pos, tremor, signal, has_file=False)` to add percept constraints.
-- [ ] Derive all in-grid neighbours safe for `tremor = false`; for `tremor = true`, store that at least one in-grid neighbour is mined without marking every neighbour as a mine.
-- [ ] Filter file candidates by the exact Manhattan-distance reading; ignore distance filtering after pickup.
-- [ ] Add unit tests for each rule and the edge cases in Review Focus.
+- [x] Define cell helpers using `(row, col)` tuples and the simulator's 1-based coordinates.
+- [x] Track each cell as safe, mine, or unknown, and maintain the set of possible file cells.
+- [x] Encode the fixed clear cells `(1,1)`, `(1,2)`, `(2,1)`, the 3–5 mine bound, exactly one file, and the no-mine/file-overlap rule.
+- [x] Implement `tell_percept(pos, tremor, signal, has_file=False)` to add percept constraints.
+- [x] Derive all in-grid neighbours safe for `tremor = false`; for `tremor = true`, store that at least one in-grid neighbour is mined without marking every neighbour as a mine.
+- [x] Filter file candidates by the exact Manhattan-distance reading; ignore distance filtering after pickup.
+- [x] Add unit tests for each rule and the edge cases in Review Focus.
 
 ### Task 1.3 — Level 1 inference and proof results
 
 **Files:** Create `inference.py`; extend `tests/test_knowledge.py` or create `tests/test_inference.py`.
 
-- [ ] Implement a small, custom inference routine over constraints relevant to the current query; do not enumerate all assignments across all 128 mine/file symbols.
-- [ ] Expose `is_proven_safe(cell)`, `is_proven_mine(cell)`, and `possible_file_cells()` with explicit results for proved, disproved, and unknown.
-- [ ] Return a compact explanation for each derived status: source percepts, constraints, and rule used.
-- [ ] Add the example-required resolution refutation or limited model-checking path and a non-trivial proof fixture.
-- [ ] Check that contradictory evidence is detected and reported rather than converted into a safe move.
+- [x] Implement a small, custom inference routine over constraints relevant to the current query; do not enumerate all assignments across all 128 mine/file symbols.
+- [x] Expose `is_proven_safe(cell)`, `is_proven_mine(cell)`, and `possible_file_cells()` with explicit results for proved, disproved, and unknown.
+- [x] Return a compact explanation for each derived status: source percepts, constraints, and rule used.
+- [x] Add the example-required resolution refutation or limited model-checking path and a non-trivial proof fixture.
+- [x] Check that contradictory evidence is detected and reported rather than converted into a safe move.
 
 ### Phase 1 exit checks
 
-- Knowledge queries distinguish proven safe from merely likely safe.
-- Percept-derived file candidates and neighbour safety agree with the rules in `rule.md`.
-- Level 1 logic can explain why it marks a cell safe or why it remains unknown.
+- [x] Knowledge queries distinguish proven safe from merely likely safe.
+- [x] Percept-derived file candidates and neighbour safety agree with the rules in `rule.md`.
+- [x] Level 1 logic can explain why it marks a cell safe or why it remains unknown.
 
 ## Phase 2 — Safe Exploration, Retrieval, and Return
 
 **Suggested time:** Finish before the Level 2 handoff; target 11:00.
 
-**Owner:** Logic pair.
+**Owner:** Solo developer.
 
 ### Task 2.1 — Safe-cell path planning
 
@@ -159,7 +163,7 @@ The supplied `sim.py`, `run_practice.py`, `maps/`, and `data/` remain in place. 
 
 **Suggested time:** 75 minutes, 11:00–12:15.
 
-**Owner:** Logic pair; ML pair continues Phase 4 in parallel.
+**Owner:** Solo developer. Finish the Level 2 requirements before starting ML, unless the event deadline requires prioritizing the scoring-critical ML report.
 
 ### Tasks
 
@@ -176,11 +180,11 @@ The supplied `sim.py`, `run_practice.py`, `maps/`, and `data/` remain in place. 
 - Demonstrate forward and backward chaining on Map B.
 - Every action into a cell that was previously unproven has a proof record or is explicitly labeled a risk action after Phase 5.
 
-## Phase 4 — Intel Models and Report (Parallel Track)
+## Phase 4 — Intel Models and Report
 
-**Suggested time:** 9:45–11:15 for classifier and ROC; 11:15–12:15 for clustering/regression.
+**Suggested order:** After the mission logic works, build the classifier and report first, then one useful clustering or regression result. Add the second analysis only if time remains.
 
-**Owner:** ML pair.
+**Owner:** Solo developer.
 
 ### Task 4.1 — Intel loading and classifier
 
@@ -193,26 +197,26 @@ The supplied `sim.py`, `run_practice.py`, `maps/`, and `data/` remain in place. 
 - [ ] Ensure model output is confidence/probability only and is never inserted as a proved fact.
 - [ ] Check startup and per-decision runtime; persist a model only if it is beneficial and loads within the map time limit.
 
-### Task 4.2 — Calibration and clustering
+### Task 4.2 — Calibration or clustering
 
 **Files:** Extend `intel.py` and `train_models.py`; update `ml_report.md`.
 
-- [ ] Fit the specified regression from `ping_calibration.csv` using distance, foliage, and signal strength.
-- [ ] Apply the calibration to `listening_posts.csv` and expose a confidence-weighted location clue.
-- [ ] Cluster `sigint_pings.csv` and summarize the method and result in the report.
+- [ ] Prefer the calibration regression from `ping_calibration.csv` using distance, foliage, and signal strength; apply it to `listening_posts.csv` and expose a confidence-weighted location clue.
+- [ ] Alternatively, cluster `sigint_pings.csv` and expose the cluster result as supporting evidence.
+- [ ] Add the second analysis only if the required mission behavior, classifier, trace, and report are complete.
 - [ ] Treat both outputs as ranking evidence; do not let either mark a cell safe or mined.
 - [ ] Add tests for data parsing, missing fields, and probability output bounds.
 
 ### Phase 4 exit checks
 
-- `ml_report.md` is concise and includes the confusion matrix, ROC/AUC, chosen threshold and its cost rationale, and the clustering/regression result.
+- `ml_report.md` is concise and includes the confusion matrix, ROC/AUC, chosen threshold and its cost rationale, plus at least one clustering or regression result.
 - Data loading is map-independent and uses the simulator path helpers.
 
 ## Phase 5 — Risk-Aware Fallback and Integration
 
 **Suggested time:** 25 minutes, 12:15–12:40.
 
-**Owner:** Whole team; integration owner resolves interface conflicts.
+**Owner:** Solo developer; ask teammates to review the integrated behavior if available.
 
 ### Tasks
 
@@ -234,7 +238,7 @@ The supplied `sim.py`, `run_practice.py`, `maps/`, and `data/` remain in place. 
 
 **Suggested time:** prepare before the event; reserve 12:15–12:40 for merge, final checks, and ZIP creation.
 
-**Owner:** Integration owner with whole-team review.
+**Owner:** Solo developer; teammates can review the demo and submission if available.
 
 ### Tasks
 

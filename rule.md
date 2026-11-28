@@ -1,6 +1,6 @@
 # Operation Dead Drop — Mission Rules
 
-> Compiled from `OPERATION_DEAD_DROP_MISSION_BRIEFING_UPDATEDV2.pdf` in this repository. The PDF contains 6 physical pages; its printed page labels skip from `4 / 7` to `6 / 7`. The requirements below reflect the text available in those pages.
+> Compiled from `OPERATION_DEAD_DROP_MISSION_BRIEFING_UPDATEDV2.pdf` in this repository. The PDF contains 6 physical pages and its footer numbering skips from `4 / 7` to `6 / 7`; per project direction, treat this as a pagination mistake. The requirements below are the mission rules to implement.
 
 ## Mission
 
@@ -70,7 +70,7 @@ Intel may be wrong. Sensors and deductions from percepts take precedence over co
 3. Implement backward chaining for queries such as `Safe(3,4)?` and `Retrievable?`, returning the proof.
 4. Show one resolution proof for a non-trivial deduction, such as determining the file location from two readings.
 
-The briefing says there are three levels, but the available PDF text specifies only Levels 1 and 2; the printed page `5 / 7` is absent from this PDF.
+The briefing footer numbering skips from `4 / 7` to `6 / 7`. Per project direction, treat this as a pagination mistake and proceed with the Level 1 and Level 2 requirements stated in the briefing.
 
 ## Submission
 

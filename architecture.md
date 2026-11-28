@@ -171,7 +171,7 @@ This matches the scoring: mission performance is worth 40 points, while knowledg
 5. **Intel and risk policy:** train/evaluate the classifier, calibration regression, and clustering; apply their estimates only where logic leaves uncertainty.
 6. **Submission readiness:** generate the Map B trace and ML report, document the run command, and check runtime against unseen-map conditions.
 
-The PDF says there are three mission levels, but the supplied PDF omits printed page 5 of 7 and only specifies Levels 1 and 2 in the available text. Do not invent Level 3 requirements until that missing page is available.
+The supplied briefing's footer numbering skips from 4/7 to 6/7. Per project direction, treat this as a pagination mistake and proceed with the requirements explicitly provided here: Levels 1 and 2.
 
 ## Main risks
 
