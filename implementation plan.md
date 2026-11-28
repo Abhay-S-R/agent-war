@@ -1,0 +1,257 @@
+# Operation Dead Drop Implementation Plan
+
+> **For agentic workers:** Use `superpowers:executing-plans` to implement this plan task by task. Keep the checkboxes updated as work is completed.
+
+**Goal:** Build an explainable Python agent that infers safe moves, retrieves the file, returns to MP, and uses intel estimates only when logical proof is unavailable.
+
+**Architecture:** Keep `agent.py` as the scorer entry point and put state, logic, inference, planning, intel, and trace code in focused sibling modules. The logic path determines what is proved; statistical models provide uncertain rankings for unresolved choices. Leave the supplied simulator unchanged.
+
+**Tech Stack:** Python 3; Python standard library for the agent and custom logic; scikit-learn and the supplied data for permitted offline ML; no external SAT/logic solver and no AI service calls from inside the agent.
+
+**Spec:** `architecture.md`; mission details in `rule.md`; simulator contract in `sim.py` and starter constraints in `README.md`.
+
+## Global Constraints
+
+- Preserve the required `agent.py` entry point and `run(sim)` signature.
+- Do not modify `sim.py`.
+- Handle unseen maps; do not hard-code Map A or Map B coordinates or hidden contents.
+- The grid is 8×8, starts at `(1,1)`, contains 3–5 mines and exactly 1 file, with a 100-action default budget.
+- Every action consumes budget, including a refused move; successful retrieval requires returning to MP and sending `("EXTRACT",)`.
+- Treat percept-derived facts as authoritative over conflicting intel.
+- The README sets a 30-second limit per map and says the logic/inference must be team-written. scikit-learn is permitted for ML; no LLM/AI service may be called from the agent.
+- Keep probabilistic evidence separate from proved facts, and label a risk-based action as uncertain in the trace.
+- The available PDF omits printed page 5 of 7. Do not add requirements for the unspecified third level without that page.
+
+## Review Focus
+
+- A `tremor = true` reading is a disjunction over neighbours; it does not prove that every neighbour is mined. Cover with `test_tremor_true_keeps_individual_neighbours_unproven`.
+- Edge and corner cells have fewer than four in-grid neighbours. Cover with `test_neighbours_stay_within_grid`.
+- `signal = NONE` excludes cells within Manhattan distance 2 only while the file is not carried. Cover with `test_none_signal_does_not_remove_candidates_after_pickup`.
+- A refusal consumes an action, and budget exhaustion ends the mission. Cover with `test_action_budget_counts_blocked_move` and a run-loop termination check.
+- Intel can conflict with percepts and must not override them. Cover with `test_proven_sensor_fact_overrides_intel_estimate`.
+
+---
+
+## Proposed File Structure
+
+Create these files as phases need them; avoid creating unused abstractions.
+
+```text
+agent.py                 # run(sim), coordinates the episode
+state.py                 # episode memory and observations
+knowledge.py             # world facts, candidate sets, constraints
+inference.py             # deductions, consistency queries, proof explanations
+planner.py                # safe routes, information gain, return and risk policy
+intel.py                  # intel loading and confidence estimates
+train_models.py           # offline training/evaluation utilities
+trace.py                  # per-turn trace output
+models/                   # optional saved model artifacts
+tests/                    # standard-library unittest coverage
+trace.log                 # generated Map B trace for submission
+ml_report.md              # one-page ML report
+README.md                 # environment, team roles, run instructions
+```
+
+The supplied `sim.py`, `run_practice.py`, `maps/`, and `data/` remain in place. Resolve data paths through `sim.map_path(name)` and `sim.data_path(name)`.
+
+## Phase 0 — Confirm Contracts and Set Up the Run
+
+**Suggested time:** 15 minutes before implementation or 9:30–9:45 in the event schedule.
+
+**Owner:** Whole team.
+
+### Tasks
+
+- [ ] Read `sim.py`, `README.md`, `rule.md`, and this plan; agree that `sim.py` is read-only.
+- [ ] Confirm the scorer-facing interface: `run(sim)`, `sim.reset()`, `sim.step(action)`, and the percept fields.
+- [ ] Assign a logic pair and an ML pair; nominate one person to own integration and the submission bundle.
+- [ ] Create only the planned files needed for the first logic phase; keep `agent.py` importable throughout.
+
+### Exit checks
+
+- Team can state valid actions, terminal conditions, action budget, and data path methods.
+- `python run_practice.py map_A` imports `agent.py` without an import error once Phase 1 is complete.
+
+## Phase 1 — State, Knowledge Base, and Level 1 Logic
+
+**Suggested time:** 75 minutes, 9:45–11:00.
+
+**Owner:** Logic pair; ML pair can begin Phase 4 in parallel after dataset inspection.
+
+### Task 1.1 — Episode state
+
+**Files:** Create `state.py`; modify `agent.py`.
+
+- [ ] Define a `RunState` data structure containing `pos`, `visited`, `observations`, `actions_left`, `has_file`, and `mission_over`.
+- [ ] Implement `update(percept)` to record the current cell's `tremor` and `signal`, result, file status, and remaining budget.
+- [ ] Keep repeated observations for the same cell consistent; surface contradictions for the trace rather than silently overwriting a proved fact.
+- [ ] Add standard-library unit tests for initial state, revisits, file pickup, and terminal percepts.
+
+### Task 1.2 — Symbolic knowledge model
+
+**Files:** Create `knowledge.py`; create `tests/test_knowledge.py`.
+
+- [ ] Define cell helpers using `(row, col)` tuples and the simulator's 1-based coordinates.
+- [ ] Track each cell as safe, mine, or unknown, and maintain the set of possible file cells.
+- [ ] Encode the fixed clear cells `(1,1)`, `(1,2)`, `(2,1)`, the 3–5 mine bound, exactly one file, and the no-mine/file-overlap rule.
+- [ ] Implement `tell_percept(pos, tremor, signal, has_file=False)` to add percept constraints.
+- [ ] Derive all in-grid neighbours safe for `tremor = false`; for `tremor = true`, store that at least one in-grid neighbour is mined without marking every neighbour as a mine.
+- [ ] Filter file candidates by the exact Manhattan-distance reading; ignore distance filtering after pickup.
+- [ ] Add unit tests for each rule and the edge cases in Review Focus.
+
+### Task 1.3 — Level 1 inference and proof results
+
+**Files:** Create `inference.py`; extend `tests/test_knowledge.py` or create `tests/test_inference.py`.
+
+- [ ] Implement a small, custom inference routine over constraints relevant to the current query; do not enumerate all assignments across all 128 mine/file symbols.
+- [ ] Expose `is_proven_safe(cell)`, `is_proven_mine(cell)`, and `possible_file_cells()` with explicit results for proved, disproved, and unknown.
+- [ ] Return a compact explanation for each derived status: source percepts, constraints, and rule used.
+- [ ] Add the example-required resolution refutation or limited model-checking path and a non-trivial proof fixture.
+- [ ] Check that contradictory evidence is detected and reported rather than converted into a safe move.
+
+### Phase 1 exit checks
+
+- Knowledge queries distinguish proven safe from merely likely safe.
+- Percept-derived file candidates and neighbour safety agree with the rules in `rule.md`.
+- Level 1 logic can explain why it marks a cell safe or why it remains unknown.
+
+## Phase 2 — Safe Exploration, Retrieval, and Return
+
+**Suggested time:** Finish before the Level 2 handoff; target 11:00.
+
+**Owner:** Logic pair.
+
+### Task 2.1 — Safe-cell path planning
+
+**Files:** Create `planner.py`; create `tests/test_planner.py`.
+
+- [ ] Implement BFS over in-grid cells, allowing traversal only through cells proved safe.
+- [ ] Provide `shortest_safe_path(start, goal, safe_cells)` and return an empty result when no route is known.
+- [ ] Select a reachable, unvisited safe destination; among comparable destinations, prefer expected information gain about file candidates.
+- [ ] Add tests for shortest routes, disconnected safe regions, and cells at grid edges.
+
+### Task 2.2 — File pickup and extraction policy
+
+**Files:** Modify `planner.py` and `agent.py`; add focused tests.
+
+- [ ] When the current cell has the file, trust `has_file`/`FOUND_FILE` from the simulator and switch to return mode.
+- [ ] In return mode, route to MP using proved-safe cells and issue `("EXTRACT",)` only when at MP and carrying the file.
+- [ ] Before exploration, estimate the actions required to return and reserve that budget; do not start a detour that leaves no known return plan.
+- [ ] If no safe destination is reachable, return a structured `NO_PROVEN_MOVE` decision for the later risk policy instead of selecting an unknown cell silently.
+- [ ] Add an integration test using a controlled fake simulator to check pickup, return, extraction, and termination.
+
+### Task 2.3 — End-to-end Level 1 loop
+
+**Files:** Complete `agent.py`; create/update `trace.py` with basic output.
+
+- [ ] Implement `run(sim)` as reset → update state → tell knowledge base → infer → plan → act until `mission_over`.
+- [ ] Guard the loop against repeated `BAD_ACTION`/`BLOCKED` results and action-budget exhaustion.
+- [ ] Run the practice runner on Map A and Map B; review summary, route, action count, and trace.
+- [ ] Fix correctness issues before adding probabilistic choices.
+
+### Phase 2 exit checks
+
+- The agent uses only proven-safe cells during the Level 1 zero-risk phase.
+- It can recognize pickup, return to MP, and issue extraction.
+- The control loop terminates cleanly on extraction, destruction, or budget exhaustion.
+
+## Phase 3 — Level 2 First-Order Rules and Proof Queries
+
+**Suggested time:** 75 minutes, 11:00–12:15.
+
+**Owner:** Logic pair; ML pair continues Phase 4 in parallel.
+
+### Tasks
+
+- [ ] Extend `inference.py` with first-order Horn clauses for adjacency, visited percepts, safety, mine constraints, and file elimination.
+- [ ] Implement term variables, substitutions, and unification without an external logic library.
+- [ ] Implement forward chaining to derive safe cells, mines, and eliminated file cells after new percepts.
+- [ ] Implement backward queries `safe(cell)` and `retrievable()` that return both the result and supporting proof steps.
+- [ ] Add tests for variable substitution, failed unification, chaining order, and proof construction.
+- [ ] Produce one non-trivial resolution proof from multiple signal readings for the required demonstration.
+- [ ] Keep the planner-facing inference API from Phase 1 stable; add Level 2 behind that interface.
+
+### Phase 3 exit checks
+
+- Demonstrate forward and backward chaining on Map B.
+- Every action into a cell that was previously unproven has a proof record or is explicitly labeled a risk action after Phase 5.
+
+## Phase 4 — Intel Models and Report (Parallel Track)
+
+**Suggested time:** 9:45–11:15 for classifier and ROC; 11:15–12:15 for clustering/regression.
+
+**Owner:** ML pair.
+
+### Task 4.1 — Intel loading and classifier
+
+**Files:** Create `intel.py`, `train_models.py`, `tests/test_intel.py`.
+
+- [ ] Load CSV data using paths from `sim`; validate expected columns and handle missing/unusable rows.
+- [ ] Train a simple scikit-learn classifier on `intel_history.csv` to estimate report accuracy; choose features from claim, source, age, corroborations, base, and signal where present.
+- [ ] Evaluate with a confusion matrix, ROC, and AUC; document data split and threshold selection in `ml_report.md`.
+- [ ] Justify the threshold against the briefing's costs: mine detonation `−50`, file not retrieved `−30`, and each detour action `−1`.
+- [ ] Ensure model output is confidence/probability only and is never inserted as a proved fact.
+- [ ] Check startup and per-decision runtime; persist a model only if it is beneficial and loads within the map time limit.
+
+### Task 4.2 — Calibration and clustering
+
+**Files:** Extend `intel.py` and `train_models.py`; update `ml_report.md`.
+
+- [ ] Fit the specified regression from `ping_calibration.csv` using distance, foliage, and signal strength.
+- [ ] Apply the calibration to `listening_posts.csv` and expose a confidence-weighted location clue.
+- [ ] Cluster `sigint_pings.csv` and summarize the method and result in the report.
+- [ ] Treat both outputs as ranking evidence; do not let either mark a cell safe or mined.
+- [ ] Add tests for data parsing, missing fields, and probability output bounds.
+
+### Phase 4 exit checks
+
+- `ml_report.md` is concise and includes the confusion matrix, ROC/AUC, chosen threshold and its cost rationale, and the clustering/regression result.
+- Data loading is map-independent and uses the simulator path helpers.
+
+## Phase 5 — Risk-Aware Fallback and Integration
+
+**Suggested time:** 25 minutes, 12:15–12:40.
+
+**Owner:** Whole team; integration owner resolves interface conflicts.
+
+### Tasks
+
+- [ ] When `planner.py` receives `NO_PROVEN_MOVE`, rank reachable unknown moves using mine-risk estimate, expected information gain, file likelihood, and return cost.
+- [ ] Prefer any proven-safe move over an uncertain one; use intel only for ranking among unresolved choices.
+- [ ] Require the selected action to fit within the remaining budget including a return path estimate; if not, choose the best feasible alternative.
+- [ ] Emit a trace entry that clearly says the move is not proven safe and records its estimated risk and evidence.
+- [ ] Integrate the logic and ML branches through stable interfaces; remove duplicate or unused code.
+- [ ] Run practice maps with `python run_practice.py map_A --trace` and `python run_practice.py map_B --trace`; inspect mission summaries and proofs.
+- [ ] Measure worst-case runtime against the 30-second limit and trim expensive inference/model work if needed.
+
+### Phase 5 exit checks
+
+- A no-proven-move state produces a deliberate, explained fallback rather than a crash or arbitrary move.
+- Conflicting intel never overrides a sensor-derived proof.
+- The full run stays within the action and time budgets on both practice maps.
+
+## Phase 6 — Submission Package and Final Review
+
+**Suggested time:** prepare before the event; reserve 12:15–12:40 for merge, final checks, and ZIP creation.
+
+**Owner:** Integration owner with whole-team review.
+
+### Tasks
+
+- [ ] Generate `trace.log` from Map B with percepts, facts told, queries, proofs or risk explanations, and actions.
+- [ ] Complete `ml_report.md` with the required model metrics and results.
+- [ ] Update `README.md` with environment description, team roles, setup requirements, and exact run commands.
+- [ ] Confirm `agent.py` and all imported sibling modules are included in the ZIP; include a saved model only if required at runtime.
+- [ ] Run from a clean checkout or copied submission folder using only included files and documented dependencies.
+- [ ] Create one team ZIP before the 12:40 PM code freeze.
+- [ ] Prepare a 3-minute demo and two viva answers tied to the syllabus topics used.
+
+### Final acceptance checklist
+
+- [ ] `run(sim)` is callable by the supplied runner and makes no map-specific assumptions.
+- [ ] All actions are valid and extraction is attempted only at MP while carrying the file.
+- [ ] The agent tracks and respects the 100-action budget.
+- [ ] Level 1 and Level 2 inference requirements are represented in code and proof trace.
+- [ ] Risk estimates and logical proofs are distinguishable in logs and reports.
+- [ ] The submission contains code, Map B trace, ML report, and README.
+- [ ] Runtime is below 30 seconds per map.
